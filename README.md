@@ -1,40 +1,40 @@
 # mangalib
-**mangalib** – это модуль системы управления парсерами [Melon](https://github.com/otaku-melons/melon), включающий поддержку источников: [MangaLib](https://mangalib.me), [HentaiLib](https://hentailib.me), [SlashLib](https://slashlib.me).
+Parser module for [Melon](https://github.com/otaku-melons/melon) management system that provides support of [MangaLib](https://mangalib.me), [HentaiLib](https://hentailib.me) and [SlashLib](https://slashlib.me) sources.
 
-Для парсинга [HentaiLib](https://hentailib.me) и [SlashLib](https://slashlib.me) необходим запуск команд с поддержкой перенаправления на зеркало.
+For adult content mirrors parsing add mirror domain as additional key.
 ```Bash
 melon parse 123-some-title --use mangalib --mirror hentailib.me
 ```
 
-## Коллекция
-Таблица поддерживаемых ключей для `melon collect`.
-| Ключ | Поддержка | Описание |
+## Collections
+Table of available keys for `melon collect` command.
+| Key | Available | Description |
 |---|---|---|
-| **&#x2011;&#x2011;period** | ✅ | Период, за который нужно получить обновления (в часах). По умолчанию 24 часа. |
-| **&#x2011;&#x2011;filters** | ❌ | Строка, содержащая параметры фильтрации контента. |
-| **&#x2011;&#x2011;pages** | ✅ | Количество страниц каталога, с которых нужно получить данные. |
+| **&#x2011;&#x2011;period** | ✅ | Number of hours until the current moment, which constitutes the data parsing period. |
+| **&#x2011;&#x2011;filters** | ❌ | Filtering query string. |
+| **&#x2011;&#x2011;pages** | ✅ | Number of requested catalog pages. |
 
-## Дополнительные настройки
-Данный раздел описывает специфичные для этого парсера настройки.
+## Custom settings
+Parser settings can be changed by editing file `mangalib.json` in parser configuration directory.
 ___
 ```JSON
 "token": ""
 ```
-Токен аккаунта [SocialLib](https://lib.social/) для доступа к контенту с ограниченным доступом.
+Token for [SocialLib](https://lib.social/) account t oaccess private content.
 ___
 ```JSON
 "images_server": "main"
 ```
-Идентификатор сервера хранения изображений. 
+Image server identifier.
 
-Принимаемые значения: _main_, _secondary_, _compress_, _download_, _crop_.
+Available values: _main_, _secondary_, _compress_, _download_, _crop_.
 ___
 ```JSON
 "add_moderation_status": false
 ```
-Указывает, необходимо ли добавлять статус модерации главы в данные о ней.
+Add moderation status in chapter extra data.
 ___
 ```JSON
 "add_free_publication_date": false
 ```
-Указывает, необходимо ли добавлять данные о дате и времени выхода платной главы в бесплатный доступ.
+Add free publication date in chapter extra data.
