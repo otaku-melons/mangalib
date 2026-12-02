@@ -37,7 +37,7 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 
 	@override
 	def _parse(self):
-		"""Parse title data witchout chapters content."""
+		"""Parse title data without chapters content."""
 
 		data: dict = self.__get_title_data()
 

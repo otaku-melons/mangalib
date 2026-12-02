@@ -7,21 +7,80 @@ from dublib.web_requestor.config.authorization import Bearer
 
 from melon.core.base.parser.enums import ContentType
 from melon.core.base.source_operator import BaseSourceOperator
+from melon.sdk.fetcher import Fetcher
 
+from .models.attributes import AttributesRootModel, DataModel
 from .modules.enums import ImageServerType
 from .modules.structs import ImageServerData
 from .settings.custom import CustomSettingsModel
 
 class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
-	"""Оператор источника."""
+	"""Source operator."""
 
-	#==========================================================================================#
-	# >>>>> PROPERTIES <<<<< #
-	#==========================================================================================#
+	def get_images_servers(self, server_type: ImageServerType | None = None, site_id: Literal[1, 2, 3, 4] | None = None) -> tuple[ImageServerData, ...]:
+		"""
+		Получает последовательность доменов серверов изображений.
+
+		:param server_type: Тип сервера изображений. По умолчанию определяется настройками парсера.
+		:type server_type: ImageServerType | None
+		:param site_id: ID сайта, для которого запрашиваются домены серверов. По умолчанию определяется на основе манифеста.
+		:type site_id: Literal[1, 2, 3, 4] | None
+		:return: Последовательность данных доменов.
+		:rtype: tuple[ImageServerData, ...]
+		"""
+
+		if server_type is None: server_type = self.settings.custom.images_server
+		if site_id is None: site_id = self.site_id
+
+		url: str = f"https://{self.api_domain}/api/constants?fields[]=imageServers"
+		response = self.requestor.get(url)
+
+		if not response.ok or not response.json:
+			self.portals.request_error(response, "Unable to request site constants.")
+
+		data: dict = response.json["data"]
+		servers_data: list[dict] = data["imageServers"]
+		servers: list[ImageServerData] = []
+
+		for server_data in servers_data:
+			domain: str = server_data["url"]
+			domain = domain.replace("https://", "")
+
+			servers.append(ImageServerData(
+				server_type = ImageServerType(server_data["id"]),
+				label = server_data["label"],
+				domain = domain,
+				sites = tuple(server_data["site_ids"]),
+			))
+
+
+		servers = list(filter(lambda server: server.server_type is server_type, servers))
+		servers = list(filter(lambda server: site_id in server.sites, servers))
+
+		return tuple(servers)
+
+	def get_site_id(self, site: str | None = None) -> Literal[1, 2, 3, 4] | None:
+		"""
+		Определяет целочисленный идентификатор сайта.
+
+		:param site: Домен сайта (по умолчанию берётся из манифеста).
+		:type site: str
+		:return: ID сайта или `None` при невозможности определения.
+		:rtype: Literal[1, 2, 3, 4] | None
+		"""
+
+		if not site:
+			site = self.manifest.domain
+
+		for domain in self.__sites:
+			if domain in site:
+				return self.__sites[domain]
+
+		return None
 
 	@property
 	def api_domain(self) -> str:
-		"""Домен для API."""
+		"""API domain."""
 
 		if self.__site_id in (2, 4):
 			return "hapi.hentaicdn.org"
@@ -29,39 +88,23 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 		return "api.cdnlibs.org"
 
 	@property
+	def fetcher(self) -> Fetcher:
+		"""REST fetcher."""
+
+		return self.__fetcher
+
+	@property
 	def site_id(self) -> Literal[1, 2, 3, 4] | None:
-		"""ID официального сайта."""
+		"""Site ID."""
 
 		return self.__site_id
-
-	#==========================================================================================#
-	# >>>>> PRIVATE METHODS <<<<< #
-	#==========================================================================================#
-
-	def __string_to_date(self, date_str: str) -> datetime:
-		"""
-		Парсит строковое представление даты и времени **MangaLib** в объект.
-
-		:param date_str: Строка с датой и временем.
-		:type date_str: str
-		:return: Объектное представление даты и времени.
-		:rtype: datetime
-		"""
-
-		pattern: str = "%Y-%m-%dT%H:%M:%S.%fZ"
-
-		return datetime.strptime(date_str, pattern)
-
-	#==========================================================================================#
-	# >>>>> OVERRIDABLE METHODS <<<<< #
-	#==========================================================================================#
 
 	@override
 	def _authorize(self):
 		"""
-		Выполняется после `_InitializeRequestor()` и обёрнут для отлова исключений `TokenExpiredError`.
+		It is executed after `_initialize_requestor()` and wrapped to catch `TokenExpiredError` exceptions.
 
-		Используется для установки авторизации на основе заголовка _Authorization_.
+		Used to set up authorization based on the _Authorization_ header.
 		"""
 
 		Token: str | None = self.settings.custom.token
@@ -149,6 +192,28 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 		return ContentType.Manga
 
 	@override
+	def _get_genres(self) -> "Sequence[str]":
+		"""
+		Get source genres.
+
+		Returns:
+			Sequence[str]: Source genres.
+		"""
+
+		return tuple(item.name for item in self.__request_attributes().genres  if self.site_id in item.site_ids)
+
+	@override
+	def _get_tags(self) -> "Sequence[str]":
+		"""
+		Get source tags.
+
+		Returns:
+			Sequence[str]: Source tags.
+		"""
+
+		return tuple(item.name for item in self.__request_attributes().tags if self.site_id in item.site_ids)
+
+	@override
 	def _initialize_requestor(self) -> WebRequestor:
 		"""
 		Initialize requests operator.
@@ -157,10 +222,10 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 			WebRequestor: Requests operator.
 		"""
 
-		WebRequestorObject = super()._initialize_requestor()
-		WebRequestorObject.config.headers.add("site-id", 1)
+		requestor: WebRequestor = super()._initialize_requestor()
+		requestor.config.headers.add("site-id", 1)
 
-		return WebRequestorObject
+		return requestor
 
 	@override
 	def _is_title_exists(self, slug: str) -> bool | None:
@@ -210,13 +275,16 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 		}
 		self.__site_id: Literal[1, 2, 3, 4] | None = self.get_site_id()
 
+		self.__fetcher: Fetcher = Fetcher(self)
+		self.__attributes_cache: DataModel | None = None
+
 	@override
 	def _post_mirror_changing(self, mirror: str | None):
 		"""
-		Выполняется после изменения зеркала.
+		Execute after mirror changing.
 
-		:param mirror: Домен зеркала.
-		:type mirror: str | None
+		Args:
+			mirror (str | None): Mirror domain.
 		"""
 
 		self.__site_id = self.get_site_id(mirror)
@@ -230,67 +298,34 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 		else:
 			self.requestor.config.headers.remove("site-id")
 
-	#==========================================================================================#
-	# >>>>> PUBLIC METHODS <<<<< #
-	#==========================================================================================#
-
-	def get_images_servers(self, server_type: ImageServerType | None = None, site_id: Literal[1, 2, 3, 4] | None = None) -> tuple[ImageServerData, ...]:
+	def __request_attributes(self) -> DataModel:
 		"""
-		Получает последовательность доменов серверов изображений.
+		Request source attributes.
 
-		:param server_type: Тип сервера изображений. По умолчанию определяется настройками парсера.
-		:type server_type: ImageServerType | None
-		:param site_id: ID сайта, для которого запрашиваются домены серверов. По умолчанию определяется на основе манифеста.
-		:type site_id: Literal[1, 2, 3, 4] | None
-		:return: Последовательность данных доменов.
-		:rtype: tuple[ImageServerData, ...]
+		Returns:
+			DataModel: Attributes data
 		"""
 
-		if server_type is None: server_type = self.settings.custom.images_server
-		if site_id is None: site_id = self.site_id
+		if self.__attributes_cache:
+			return self.__attributes_cache
 
-		url: str = f"https://{self.api_domain}/api/constants?fields[]=imageServers"
-		response = self.requestor.get(url)
+		return self.fetcher.get(
+			f"https://{self.api_domain}/api/constants?fields[0]=genres&fields[1]=tags",
+			params = {"fields[0]": "genres"},
+			model = AttributesRootModel,
+			error_message = "Unable to request attributes.",
+		).data
 
-		if not response.ok or not response.json:
-			self.portals.request_error(response, "Unable to request site constants.")
-
-		data: dict = response.json["data"]
-		servers_data: list[dict] = data["imageServers"]
-		servers: list[ImageServerData] = []
-
-		for server_data in servers_data:
-			domain: str = server_data["url"]
-			domain = domain.replace("https://", "")
-
-			servers.append(ImageServerData(
-				server_type = ImageServerType(server_data["id"]),
-				label = server_data["label"],
-				domain = domain,
-				sites = tuple(server_data["site_ids"]),
-			))
-
-
-		servers = list(filter(lambda server: server.server_type is server_type, servers))
-		servers = list(filter(lambda server: site_id in server.sites, servers))
-
-		return tuple(servers)
-
-	def get_site_id(self, site: str | None = None) -> Literal[1, 2, 3, 4] | None:
+	def __string_to_date(self, date_str: str) -> datetime:
 		"""
-		Определяет целочисленный идентификатор сайта.
+		Парсит строковое представление даты и времени **MangaLib** в объект.
 
-		:param site: Домен сайта (по умолчанию берётся из манифеста).
-		:type site: str
-		:return: ID сайта или `None` при невозможности определения.
-		:rtype: Literal[1, 2, 3, 4] | None
+		:param date_str: Строка с датой и временем.
+		:type date_str: str
+		:return: Объектное представление даты и времени.
+		:rtype: datetime
 		"""
 
-		if not site:
-			site = self.manifest.domain
+		pattern: str = "%Y-%m-%dT%H:%M:%S.%fZ"
 
-		for domain in self.__sites:
-			if domain in site:
-				return self.__sites[domain]
-
-		return None
+		return datetime.strptime(date_str, pattern)
