@@ -12,6 +12,9 @@ For visual categorization of changes emojis are used in accordance with [gitmoji
 ### ✨ Added
 - Attributes getters for genres and tags.
 
+### 🐛 Fixed
+- Attribute `Комикс западный` renamed into `Комикс` in source.
+
 ## [3.4.0] - 2026-11-10
 
 ### 🎨 Changed

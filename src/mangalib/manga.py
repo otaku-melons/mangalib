@@ -323,7 +323,7 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 			"Манхва": Type.manhwa,
 			"Маньхуа": Type.manhua,
 			"Руманга": Type.russian_comic,
-			"Комикс западный": Type.western_comic,
+			"Комикс": Type.western_comic,
 			"OEL-манга": Type.oel,
 		}
 		value: str = data["type"]["label"]
@@ -331,4 +331,4 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		if value in determinations:
 			self.title.data.set_title_type(determinations[value])
 		else:
-			self.portals.printer.warning(f"Inknown type literal: \"{value}\".")
+			self.portals.printer.warning(f"Unknown type literal: \"{value}\".")
