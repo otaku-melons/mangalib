@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "mangalib"
-version = "3.5.1"
+version = "3.5.2"
 description = "Melon parser module for MangaLib."
 readme = "README.md"
 authors = [
@@ -13,6 +13,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
 	"melon>=1.0.0rc8",
+	"types-dateparser"
 ]
 
 [project.entry-points."melon.parsers"]

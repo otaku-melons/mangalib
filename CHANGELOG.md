@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 For visual categorization of changes emojis are used in accordance with [gitmoji](https://gitmoji.dev).
 
+## [3.5.2] - 2026-12-04
+
+### 🐛 Fixed
+- Publication date in some cases unparsable.
+
 ## [3.5.1] - 2026-12-04
 
 ### ✨ Added

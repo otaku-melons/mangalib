@@ -1,5 +1,7 @@
 from typing import TYPE_CHECKING, Literal, override
 
+import dateparser
+
 from melon.core import exceptions
 from melon.core.base.formats.base_format.branch import Branch
 from melon.core.base.formats.base_format.enums import Status
@@ -12,6 +14,7 @@ from melon.sdk.html_parser import HyperTextParser
 
 if TYPE_CHECKING:
 	from collections.abc import Callable
+	from datetime import datetime
 
 	from melon.core.html.elements import Paragraph
 
@@ -54,7 +57,7 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		self.title.data.add_another_name(data["name"])
 		self.title.data.add_cover(ImageData(data["cover"]["default"], ImageType.Cover))
 		self.title.data.add_cover(ImageData(data["cover"]["thumbnail"], ImageType.Cover))
-		self.title.data.set_publication_year(int(data["releaseDate"]) if data["releaseDate"] else None)
+
 		self.title.data.set_is_licensed(data["is_licensed"])
 
 		self.__get_authors(data)
@@ -62,6 +65,7 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		self.__get_age_limit(data)
 		self.__get_type(data)
 		self.__get_status(data)
+		self.__get_publication_year(data)
 		self.__get_classificators(data, "genres")
 		self.__get_classificators(data, "tags")
 		self.__get_classificators(data, "franchise")
@@ -309,6 +313,26 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 			self.portals.request_error(response, "Account banned.")
 
 		self.portals.request_error(response, "Unable to request title data.")
+
+	def __get_publication_year(self, data: dict):
+		"""
+		Get publication year.
+
+		Args:
+			data (dict): Title data.
+		"""
+
+		raw_publication_date: str | None = data["releaseDateString"]
+
+		if not raw_publication_date:
+			return
+
+		publication_date: datetime | None = dateparser.parse(raw_publication_date)
+
+		if not publication_date:
+			return
+
+		self.title.data.set_publication_year(publication_date.year)
 
 	def __get_type(self, data: dict):
 		"""
