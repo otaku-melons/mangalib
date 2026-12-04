@@ -200,7 +200,7 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 			Sequence[str]: Source genres.
 		"""
 
-		return tuple(item.name for item in self.__request_attributes().genres  if self.site_id in item.site_ids)
+		return tuple(item.name for item in self.__request_attributes().genres)
 
 	@override
 	def _get_tags(self) -> "Sequence[str]":
@@ -211,7 +211,7 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 			Sequence[str]: Source tags.
 		"""
 
-		return tuple(item.name for item in self.__request_attributes().tags if self.site_id in item.site_ids)
+		return tuple(item.name for item in self.__request_attributes().tags)
 
 	@override
 	def _initialize_requestor(self) -> WebRequestor:

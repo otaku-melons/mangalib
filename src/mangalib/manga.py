@@ -6,6 +6,7 @@ from melon.core.base.formats.base_format.enums import Status
 from melon.core.base.formats.manga.chapter import Chapter
 from melon.core.base.formats.manga.enums import Type
 from melon.core.base.parser.presets import BaseMangaParser
+from melon.core.base.parser.structs import AmendResult, Skipped
 from melon.core.base.structs.image import ImageData, ImageType
 from melon.sdk.html_parser import HyperTextParser
 
@@ -21,7 +22,7 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 	"""Parser."""
 
 	@override
-	def _amend(self, branch: Branch, chapter: Chapter) -> str | None:
+	def _amend(self, branch: Branch, chapter: Chapter) -> AmendResult | None:
 		"""
 		Amend chapter content.
 
@@ -30,8 +31,11 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 			chapter (Any): Chapter
 
 		Returns:
-			str | None: Optional additional message about amending result.
+			AmendResult | None: Amend result or `None` if success (result will be automatically created based on chapter content).
 		"""
+
+		if chapter.extra_data.exists("moderated") and not chapter.extra_data.get("moderated"):
+			return Skipped("Not moderated.", block_paid_chapters = False)
 
 		chapter.set_slides(self.__get_slides(branch.id, chapter))
 
@@ -210,10 +214,6 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		Raises:
 			exceptions.parsing.ParsingError: Missing chapter data.
 		"""
-
-		if chapter.extra_data.exists("moderated") and not chapter.extra_data.get("moderated"):
-			self.portals.chapter_skipped(chapter, comment = "Not moderated.")
-			return []
 
 		params: dict[str, int | str] = {}
 
