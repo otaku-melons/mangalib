@@ -4,4 +4,4 @@ on: [push, pull_request]
 
 jobs:
   call-workflow:
-    uses: otaku-melons/.github/.github/workflows/parser-ruff.yml@main
+    uses: otaku-melons/.github/.github/workflows/ruff.yml@main

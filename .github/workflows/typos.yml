@@ -4,4 +4,4 @@ on: [push, pull_request]
 
 jobs:
   call-workflow:
-    uses: otaku-melons/.github/.github/workflows/parser-typos.yml@main
+    uses: otaku-melons/.github/.github/workflows/typos.yml@main
