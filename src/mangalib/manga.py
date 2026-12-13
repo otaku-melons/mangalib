@@ -219,7 +219,7 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 			exceptions.parsing.ParsingError: Missing chapter data.
 		"""
 
-		params: dict[str, int | str] = {}
+		params: dict[str, float | int | str] = {}
 
 		if chapter.number:
 			params["number"] = chapter.number

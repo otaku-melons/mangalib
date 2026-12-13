@@ -70,7 +70,7 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 		"""
 
 		if not site:
-			site = self.manifest.domain
+			site = self.domain
 
 		for domain in self.__sites:
 			if domain in site:
@@ -176,6 +176,12 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 		"""
 
 		return CustomSettingsModel
+
+	@override
+	def _export_domain(self) -> str:
+		"""Export source domain."""
+
+		return "mangalib.me"
 
 	@override
 	def _get_content_type_by_slug(self, slug: str) -> ContentType:
