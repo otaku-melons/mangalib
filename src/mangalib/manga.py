@@ -12,6 +12,7 @@ from melon.core.base.parser.structs import AmendResult, Skipped
 from melon.core.base.structs.image import ImageData, ImageType
 from melon.sdk.html_parser import HyperTextParser
 
+from .models.chapter import ChapterRootModel
 from .models.chapters import ChaptersRootModel
 
 if TYPE_CHECKING:
@@ -46,7 +47,7 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 			AmendResult | None: Amend result or `None` if success (result will be automatically created based on chapter content).
 		"""
 
-		if chapter.extra_data.exists("moderated") and not chapter.extra_data.get("moderated"):
+		if chapter.ephemeral_data.get("moderated") is False:
 			return Skipped("Not moderated.", block_paid_chapters = False)
 
 		chapter.set_slides(self.__get_slides(branch.id, chapter))
@@ -203,19 +204,17 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 
 		setters[classificators_type](classificators)
 
-	def __get_slides(self, branch_id: int, chapter: Chapter) -> list[ImageData]:
+	def __get_slides(self, branch_id: int, chapter: Chapter, allow_buy: bool = True) -> tuple[ImageData, ...]:
 		"""
 		Get slides.
 
 		Args:
 			branch_id (int): Branch ID.
 			chapter (Chapter): Chapter.
+			allow_buy (bool): Condition: allow chapter auto buy.
 
 		Returns:
-			list[ImageData]: Slides.
-
-		Raises:
-			exceptions.parsing.ParsingError: Missing chapter data.
+			tuple[ImageData, ...]: Slides.
 		"""
 
 		params: dict[str, float | int | str] = {}
@@ -233,30 +232,43 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		if branch_id != int(f"{self.title.data.id}0"):
 			params["branch_id"] = branch_id
 
-		response = self.requestor.get(f"https://{self.source_operator.api_domain}/api/manga/{self.title.data.slug}/chapter", params = params)
+		from pydantic import TypeAdapter
+		raw = self.requestor.get(
+			url = f"https://{self.source_operator.api_domain}/api/manga/{self.title.data.slug}/chapter",
+			params = params,
+		)
 
-		if not response.ok or not response.json:
-			self.portals.request_error(response, "Unable to request chapter content.")
+		response = TypeAdapter(ChapterRootModel).validate_python(raw.json)
 
-		data: dict = response.json["data"]
-		pages: list[dict] = data.get("pages", ())
+		# response = self.fetcher.get(
+		# 	url = f"https://{self.source_operator.api_domain}/api/manga/{self.title.data.slug}/chapter",
+		# 	model = ChapterRootModel,
+		# 	params = params,
+		# 	error_message = "Unable to request chapter content.",
+		# )
 
 		servers = self.source_operator.get_images_servers()
 		images_server: str = tuple(server.domain for server in servers)[0]
-
 		slides: list[ImageData] = []
 
-		for slide_data in pages:
-			url: str = slide_data["url"]
+		if not response.data.pages:
+
+			if allow_buy and self.source_operator.buyer.buy_chapter(response.data):
+				return self.__get_slides(branch_id, chapter, allow_buy = False)
+
+			return ()
+
+		for slide_data in response.data.pages:
+			url: str = slide_data.url
 			url = url.replace(" ", "%20")
 			url = f"https://{images_server}{url}"
 
 			image = ImageData(url, ImageType.Slide)
-			image.create_resolution(slide_data.get("width"), slide_data.get("height"))
+			image.create_resolution(slide_data.width, slide_data.height)
 
 			slides.append(image)
 
-		return slides
+		return tuple(slides)
 
 	def __get_status(self, data: dict):
 		"""

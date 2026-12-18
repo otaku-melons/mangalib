@@ -10,6 +10,7 @@ from melon.core.base.source_operator import BaseSourceOperator
 from melon.sdk.fetcher import Fetcher
 
 from .models.attributes import AttributesRootModel, DataModel
+from .modules.buyer import Buyer
 from .modules.enums import ImageServerType
 from .modules.structs import ImageServerData
 from .settings.custom import CustomSettingsModel
@@ -86,6 +87,12 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 			return "hapi.hentaicdn.org"
 
 		return "api.cdnlibs.org"
+
+	@property
+	def buyer(self) -> Buyer:
+		"""Chapters buyer."""
+
+		return self.__buyer
 
 	@property
 	def fetcher(self) -> Fetcher:
@@ -283,6 +290,7 @@ class SourceOperator(BaseSourceOperator[CustomSettingsModel]):
 
 		self.__fetcher: Fetcher = Fetcher(self)
 		self.__attributes_cache: DataModel | None = None
+		self.__buyer: Buyer = Buyer(self)
 
 	@override
 	def _post_mirror_changing(self, mirror: str | None):

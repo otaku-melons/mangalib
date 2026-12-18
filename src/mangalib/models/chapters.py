@@ -10,6 +10,7 @@ class RestrictedViewModel(BaseModel):
 	is_open: bool
 	expired_at: datetime
 	price: int | None
+	can_open_with_content_key: bool | None = None
 
 class TeamModel(BaseModel):
 
@@ -26,7 +27,7 @@ class BranchModel(BaseModel):
 	branch_id: int | None
 	teams: tuple[TeamModel, ...]
 	moderation: Any = None
-	restricted_view: RestrictedViewModel | None
+	restricted_view: RestrictedViewModel | None = None
 
 class ChapterModel(BaseModel):
 
@@ -34,8 +35,8 @@ class ChapterModel(BaseModel):
 
 	id: int
 	index: int
-	volume: float | int
-	number: float | int
+	volume: int | float
+	number: int | float
 	name: str | None
 	branches: tuple[BranchModel, ...]
 
