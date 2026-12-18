@@ -10,7 +10,7 @@ For visual categorization of changes emojis are used in accordance with [gitmoji
 ## [3.6.0] - 2026-12-18
 
 ### ✨ Added
-- Chapters auto buying with filters and maximal price option.
+- Chapters auto buying with filters, maximal price option and receipts history.
 
 ### 🎨 Changed
 - Moderation status stored as ephemeral chapter data.
@@ -19,6 +19,10 @@ For visual categorization of changes emojis are used in accordance with [gitmoji
 
 ### 🔥 Removed
 - Option `add_moderation_status`.
+
+### 🐛 Fixed
+- Chapters with number or volume `0` raises exception.
+- On some Linux distributions `tzlocal` warning: _/etc/timezone is deprecated_.
 
 ## [3.5.3] - 2026-12-13
 

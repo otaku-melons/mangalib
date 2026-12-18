@@ -1,9 +1,14 @@
-from typing import TYPE_CHECKING
+import base64
+from typing import TYPE_CHECKING, Any
+
+import orjson
+from sqlmate import SQLMate, create_engine
 
 from dublib.functions.filesystem import text
 
-from ..models.chapter import ChapterContentModel
-from ..models.user import UserRootModel
+from ...models.chapter import ChapterContentModel
+from ...models.user import UserRootModel
+from .models import Receipt
 
 if TYPE_CHECKING:
 	from pathlib import Path
@@ -13,7 +18,7 @@ if TYPE_CHECKING:
 	from melon.core.system_objects.printer import Printer
 	from melon.sdk.fetcher import Fetcher
 
-	from .. import SourceOperator
+	from ... import SourceOperator
 
 class Buyer:
 	"""Chapters buyer."""
@@ -28,11 +33,15 @@ class Buyer:
 
 		self.__source_operator: SourceOperator = source_operator
 
+		self.__sqlmate: SQLMate = SQLMate(create_engine(f"sqlite:///{self.source_operator.temp_directory}/purchasing.db", echo = False))
 		self.__filters: tuple[int, ...] | None = self.__load_filters()
+		self.__user_id: int | None = None
 		self.__coins: int = 0
 		self.__keys: int = 0
 
 		self.__is_finances_updated: bool = False
+
+		self.__sqlmate.initialize_database(Receipt.metadata)
 
 	def buy_chapter(self, chapter: ChapterContentModel) -> bool:
 		"""
@@ -55,8 +64,12 @@ class Buyer:
 			self.update_finances()
 			self.__is_finances_updated = True
 
+		is_successful: bool = False
+		price: int = 0
+
 		if chapter.restricted_view.can_open_with_content_key and self.__keys:
-			return self.__unlock_chapter_with_key(chapter.id)
+			price = 0
+			is_successful = self.__unlock_chapter_with_key(chapter.id)
 
 		elif chapter.restricted_view.price:
 			price: int = chapter.restricted_view.price
@@ -70,9 +83,12 @@ class Buyer:
 				self.source_operator.portals.printer.warning("There aren’t enough coins to buy chapter.", origin = "buyer")
 				return False
 
-			return self.__buy_chapter(chapter.id, chapter.restricted_view.price)
+			is_successful = self.__buy_chapter(chapter.id, chapter.restricted_view.price)
 
-		return False
+		if is_successful:
+			self.__create_receipt(chapter.manga_id, chapter.id, price)
+
+		return is_successful
 
 	def update_finances(self) -> None:
 		"""Update user finances if token available."""
@@ -86,6 +102,7 @@ class Buyer:
 			error_message = "Unable request account finances.",
 		)
 
+		self.__user_id = response.data.id
 		self.__coins = response.data.coin_balance
 		self.__keys = sum(item.quantity for item in response.data.content_keys)
 		self.printer.emit(f"Account balance: {self.__coins} coins, {self.__keys} keys.", origin = "buyer")
@@ -139,6 +156,56 @@ class Buyer:
 		self.source_operator.portals.printer.emit(f"Chapter {chapter_id} bought for {price} coins.", origin = "buyer")
 
 		return True
+
+	def __create_receipt(self, title_id: int, chapter_id: int, price: int) -> None:
+		"""
+		Create receipt.
+
+		Args:
+			title_id (int): Title ID.
+			chapter_id (int): Chapter ID.
+			price (int): Price. `0` if content key used.
+		"""
+
+		if self.__user_id is None:
+			self.__user_id = self.__get_user_id_from_token()
+
+		receipt = Receipt(
+			user_id = self.__user_id,
+			title_id = title_id,
+			chapter_id = chapter_id,
+			price = price,
+		)
+
+		with self.__sqlmate.session_maker() as session:
+			session.add(receipt)
+			session.commit()
+
+	def __get_user_id_from_token(self) -> int:
+		"""
+		Get user ID from token.
+
+		Returns:
+			int: User ID.
+		"""
+
+		authorization_headers: dict[str, Any] = self.requestor.config.headers.authorization.headers
+		token: str | None = authorization_headers.get("authorization")
+
+		if not token:
+			self.source_operator.portals.authorization_required("Unable get user ID without token.")
+
+		payload_b64: str = token.split(".")[1]
+		payload_b64 += "=" * (-len(payload_b64) % 4)
+		decoded_bytes: bytes = base64.urlsafe_b64decode(payload_b64)
+		payload: dict[str, Any] = orjson.loads(decoded_bytes)
+
+		user_id: str | None = payload.get("sub")
+
+		if not user_id:
+			self.source_operator.portals.authorization_required("Unable to parse user ID from token.")
+
+		return int(user_id)
 
 	def __load_filters(self) -> tuple[int, ...] | None:
 		"""

@@ -1,6 +1,8 @@
+import warnings
 from typing import TYPE_CHECKING, Literal, override
 
 import dateparser
+from pydantic import TypeAdapter
 
 from melon.core import exceptions
 from melon.core.base.formats.base_format.branch import Branch
@@ -219,12 +221,12 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 
 		params: dict[str, float | int | str] = {}
 
-		if chapter.number:
+		if chapter.number is not None:
 			params["number"] = chapter.number
 		else:
 			raise exceptions.parsing.ParsingError("Missing chapter number. Unable create request params.")
 
-		if chapter.volume:
+		if chapter.volume is not None:
 			params["volume"] = chapter.volume
 		else:
 			raise exceptions.parsing.ParsingError("Missing volume. Unable create request params.")
@@ -232,21 +234,15 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		if branch_id != int(f"{self.title.data.id}0"):
 			params["branch_id"] = branch_id
 
-		from pydantic import TypeAdapter
-		raw = self.requestor.get(
+		raw_response = self.requestor.get(
 			url = f"https://{self.source_operator.api_domain}/api/manga/{self.title.data.slug}/chapter",
 			params = params,
 		)
 
-		response = TypeAdapter(ChapterRootModel).validate_python(raw.json)
+		if not raw_response.ok or not raw_response.json:
+			self.portals.request_error(raw_response, "Unable to get chapter content.")
 
-		# response = self.fetcher.get(
-		# 	url = f"https://{self.source_operator.api_domain}/api/manga/{self.title.data.slug}/chapter",
-		# 	model = ChapterRootModel,
-		# 	params = params,
-		# 	error_message = "Unable to request chapter content.",
-		# )
-
+		response = TypeAdapter(ChapterRootModel).validate_python(raw_response.json)
 		servers = self.source_operator.get_images_servers()
 		images_server: str = tuple(server.domain for server in servers)[0]
 		slides: list[ImageData] = []
@@ -338,7 +334,13 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		if not raw_publication_date:
 			return
 
-		publication_date: datetime | None = dateparser.parse(raw_publication_date)
+		with warnings.catch_warnings():
+			warnings.filterwarnings(
+				"ignore",
+				message = r".*/etc/timezone is deprecated.*",
+				module = r"tzlocal.*",
+			)
+			publication_date: datetime | None = dateparser.parse(raw_publication_date)
 
 		if not publication_date:
 			return
