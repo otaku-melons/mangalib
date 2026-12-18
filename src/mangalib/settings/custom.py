@@ -2,10 +2,14 @@ from pydantic import BaseModel
 
 from ..modules.enums import ImageServerType
 
+class AutoBuyModel(BaseModel):
+
+	max_price: int = 20
+
 class CustomSettingsModel(BaseModel):
 	"""Custom parser settings model."""
 
-	token: str | None
-	images_server: ImageServerType
-	add_moderation_status: bool
-	add_free_publication_date: bool
+	token: str | None = None
+	images_server: ImageServerType = ImageServerType.Main
+	add_free_publication_date: str = "free-publication-date"
+	auto_buy: AutoBuyModel = AutoBuyModel()

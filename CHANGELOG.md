@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 For visual categorization of changes emojis are used in accordance with [gitmoji](https://gitmoji.dev).
 
+## [3.6.0]
+
+### ✨ Added
+
+
+### 🎨 Changed
+- Used models for branches and chapters requests validation.
+- Option `add_free_publication_date` now accepts key name if enabled.
+
+### 🔥 Removed
+- Option `add_moderation_status`.
+
 ## [3.5.3] - 2026-12-13
 
 ### 🔥 Removed

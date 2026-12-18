@@ -2,7 +2,6 @@
 	"custom": {
 		"token": "",
 		"server": "main",
-		"add_moderation_status": false,
-		"add_free_publication_date": false
+		"add_free_publication_date": "free-publication-date"
 	}
 }

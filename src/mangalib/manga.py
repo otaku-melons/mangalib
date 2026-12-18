@@ -12,17 +12,26 @@ from melon.core.base.parser.structs import AmendResult, Skipped
 from melon.core.base.structs.image import ImageData, ImageType
 from melon.sdk.html_parser import HyperTextParser
 
+from .models.chapters import ChaptersRootModel
+
 if TYPE_CHECKING:
 	from collections.abc import Callable
 	from datetime import datetime
 
 	from melon.core.html.elements import Paragraph
+	from melon.sdk.fetcher import Fetcher
 
 	from . import SourceOperator as SourceOperator
 	from .settings.custom import CustomSettingsModel as CustomSettingsModel
 
 class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 	"""Parser."""
+
+	@property
+	def fetcher(self) -> "Fetcher":
+		"""REST fetcher."""
+
+		return self._source_operator.fetcher
 
 	@override
 	def _amend(self, branch: Branch, chapter: Chapter) -> AmendResult | None:
@@ -72,15 +81,6 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 
 		self.__get_branches()
 
-	@override
-	def _pre_saver(self):
-		"""Run before title saving in descriptive JSON file."""
-
-		for branch in self.title.data.branches:
-			for chapter in branch.chapters:
-				if not self.settings.custom.add_moderation_status:
-					chapter.extra_data.remove("moderated")
-
 	def __get_age_limit(self, data: dict):
 		"""
 		Get age limit.
@@ -110,32 +110,31 @@ class Parser(BaseMangaParser["SourceOperator", "CustomSettingsModel"]):
 		"""Получает ветви контента тайтла и устанавливает их."""
 
 		branches: dict[int, Branch] = {}
-		response = self.requestor.get(f"https://{self.source_operator.api_domain}/api/manga/{self.title.data.slug}/chapters")
+		response: ChaptersRootModel = self.fetcher.get(
+			url = f"https://{self.source_operator.api_domain}/api/manga/{self.title.data.slug}/chapters",
+			model = ChaptersRootModel,
+			error_message = "Unable to request chapter.",
+		)
 
-		if not response.ok or not response.json:
-			self.portals.request_error(response, "Unable to request chapter.")
+		for chapter_data in response.data:
 
-		data: list[dict] = response.json["data"]
-
-		for chapter_data in data:
-
-			for branch_data in chapter_data["branches"]:
-				original_branch_id: int | None = branch_data.get("branch_id")
+			for branch_data in chapter_data.branches:
+				original_branch_id: int | None = branch_data.branch_id
 				branch_id: int = original_branch_id or int(str(self.title.data.id) + "0")
 
 				if branch_id not in branches.keys():
 					branches[branch_id] = Branch(branch_id)
 
-				buffer = Chapter(self, chapter_data["id"])
-				buffer.set_volume(chapter_data["volume"])
-				buffer.set_number(chapter_data["number"])
-				buffer.set_name(chapter_data["name"])
-				buffer.set_is_paid("restricted_view" in branch_data and not branch_data["restricted_view"]["is_open"])
-				buffer.set_workers([sub["name"] for sub in branch_data["teams"]])
-				buffer.extra_data.set("moderated", False if "moderation" in branch_data else True)
+				buffer = Chapter(self, chapter_data.id)
+				buffer.set_volume(chapter_data.volume)
+				buffer.set_number(chapter_data.number)
+				buffer.set_name(chapter_data.name)
+				buffer.set_is_paid(bool(branch_data.restricted_view))
+				buffer.set_workers(tuple(team.name for team in branch_data.teams))
+				buffer.ephemeral_data["moderated"] = False if branch_data.moderation else True
 
-				if self.settings.custom.add_free_publication_date and buffer.is_paid:
-					buffer.extra_data.set("free-publication-date", branch_data["restricted_view"]["expired_at"])
+				if self.settings.custom.add_free_publication_date and branch_data.restricted_view:
+					buffer.extra_data.set(self.settings.custom.add_free_publication_date, branch_data.restricted_view.expired_at)
 
 				branches[branch_id].add_chapter(buffer)
 
